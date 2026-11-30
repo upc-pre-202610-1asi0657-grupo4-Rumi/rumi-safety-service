@@ -53,10 +53,12 @@ public class EvacuationPlanController {
                     examples = @ExampleObject(name = "No plan", value = OpenApiExamples.PLAN_NOT_FOUND)))
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     public EvacuationPlanResponseDto getPlan(
+            @Parameter(hidden = true) @CurrentGatewayUser GatewayUser user,
             @Parameter(description = "Id of the building whose plan is requested", required = true,
                     example = OpenApiExamples.SAMPLE_BUILDING_ID)
             @RequestParam UUID buildingId
     ) {
+        user.requireMemberOf(buildingId);
         return EvacuationPlanDtoMapper.toDto(evacuationService.getPlan(buildingId));
     }
 }

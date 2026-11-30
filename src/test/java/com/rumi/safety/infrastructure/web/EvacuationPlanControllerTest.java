@@ -1,5 +1,6 @@
 package com.rumi.safety.infrastructure.web;
 
+import org.springframework.context.annotation.Import;
 import com.rumi.safety.SafetyFixtures;
 import com.rumi.safety.application.EvacuationApplicationService;
 import com.rumi.safety.application.EvacuationPlanNotFoundException;
@@ -20,6 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(EvacuationPlanController.class)
+@Import(ResidentOfTheTestBuilding.class)
 class EvacuationPlanControllerTest {
 
     @Autowired
@@ -63,10 +65,12 @@ class EvacuationPlanControllerTest {
 
     @Test
     void answers404WhenTheBuildingHasNoPlan() throws Exception {
+        // A building of the token without a plan (another building would be 403).
         UUID otherBuilding = UUID.randomUUID();
         when(evacuationService.getPlan(otherBuilding)).thenThrow(new EvacuationPlanNotFoundException(otherBuilding));
 
-        mockMvc.perform(get("/api/v1/evacuation-plans").param("buildingId", otherBuilding.toString()))
+        mockMvc.perform(get("/api/v1/evacuation-plans").param("buildingId", otherBuilding.toString())
+                        .header("X-Building-Id", otherBuilding.toString()))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.detail").value("building " + otherBuilding + " has no evacuation plan"));

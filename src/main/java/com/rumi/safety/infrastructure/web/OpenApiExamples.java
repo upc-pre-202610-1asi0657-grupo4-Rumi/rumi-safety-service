@@ -129,18 +129,18 @@ final class OpenApiExamples {
     static final String USER_ID_REQUIRED = """
             {
               "type": "about:blank",
-              "title": "Bad Request",
-              "status": 400,
-              "detail": "X-User-Id header is required",
+              "title": "Unauthorized",
+              "status": 401,
+              "detail": "The request has no valid identity from the API gateway (X-User-Id). Call this endpoint through the API gateway with a valid token.",
               "instance": "/api/v1/checklists/responses"
             }""";
 
-    static final String USER_ID_MALFORMED = """
+    static final String OTHER_BUILDING = """
             {
               "type": "about:blank",
-              "title": "Bad Request",
-              "status": 400,
-              "detail": "X-User-Id must be a valid UUID",
+              "title": "Forbidden",
+              "status": 403,
+              "detail": "You do not belong to building 9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a",
               "instance": "/api/v1/checklists/responses"
             }""";
 

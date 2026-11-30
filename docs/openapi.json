@@ -32,21 +32,8 @@
                     "Checklists"
                 ],
                 "summary": "Submit a post-earthquake checklist",
-                "description": "US20. Saves the answers of the calling resident to a checklist template. The resident is taken from the X-User-Id header, which the API gateway sets after validating the JWT. The answers must cover every item of the template exactly once; they are returned in the order of the template items. The building id is not checked against other services.",
+                "description": "US20. Saves the answers of the calling resident to a checklist template. The resident is taken from the X-User-Id header, which the API gateway sets after validating the JWT. The answers must cover every item of the template exactly once; they are returned in the order of the template items. The building must be in the token of the user (X-Building-Id), or the answer is 403.",
                 "operationId": "submitResponse",
-                "parameters": [
-                    {
-                        "name": "X-User-Id",
-                        "in": "header",
-                        "description": "Id of the calling resident, set by the API gateway from the JWT",
-                        "required": true,
-                        "schema": {
-                            "type": "string",
-                            "format": "uuid"
-                        },
-                        "example": "3f2504e0-4f89-41d3-9a0c-0305e82c3301"
-                    }
-                ],
                 "requestBody": {
                     "description": "Template, building and one answer per item of the template",
                     "content": {
@@ -119,33 +106,13 @@
                         }
                     },
                     "400": {
-                        "description": "X-User-Id is missing or malformed, the body is invalid, or the answers do not cover every item of the template exactly once",
+                        "description": "The body is invalid, or the answers do not cover every item of the template exactly once",
                         "content": {
                             "application/problem+json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/ProblemDetail"
                                 },
                                 "examples": {
-                                    "Missing X-User-Id": {
-                                        "description": "Missing X-User-Id",
-                                        "value": {
-                                            "type": "about:blank",
-                                            "title": "Bad Request",
-                                            "status": 400,
-                                            "detail": "X-User-Id header is required",
-                                            "instance": "/api/v1/checklists/responses"
-                                        }
-                                    },
-                                    "Malformed X-User-Id": {
-                                        "description": "Malformed X-User-Id",
-                                        "value": {
-                                            "type": "about:blank",
-                                            "title": "Bad Request",
-                                            "status": 400,
-                                            "detail": "X-User-Id must be a valid UUID",
-                                            "instance": "/api/v1/checklists/responses"
-                                        }
-                                    },
                                     "Invalid body": {
                                         "description": "Invalid body",
                                         "value": {
@@ -177,6 +144,50 @@
                                             "title": "Bad Request",
                                             "status": 400,
                                             "detail": "item b1b2c3d4-0002-4000-8000-000000000001 is answered more than once",
+                                            "instance": "/api/v1/checklists/responses"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No valid X-User-Id: the request did not come through the gateway",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetail"
+                                },
+                                "examples": {
+                                    "Missing X-User-Id": {
+                                        "description": "Missing X-User-Id",
+                                        "value": {
+                                            "type": "about:blank",
+                                            "title": "Unauthorized",
+                                            "status": 401,
+                                            "detail": "The request has no valid identity from the API gateway (X-User-Id). Call this endpoint through the API gateway with a valid token.",
+                                            "instance": "/api/v1/checklists/responses"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The building is not in the token of the user",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetail"
+                                },
+                                "examples": {
+                                    "Other building": {
+                                        "description": "Other building",
+                                        "value": {
+                                            "type": "about:blank",
+                                            "title": "Forbidden",
+                                            "status": 403,
+                                            "detail": "You do not belong to building 9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a",
                                             "instance": "/api/v1/checklists/responses"
                                         }
                                     }
