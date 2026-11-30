@@ -1,5 +1,7 @@
 package com.rumi.safety.infrastructure.web;
 
+import static org.mockito.Mockito.when;
+import java.util.List;
 import com.rumi.safety.SafetyFixtures;
 import com.rumi.safety.application.ChecklistApplicationService;
 import com.rumi.safety.application.EvacuationApplicationService;
@@ -73,6 +75,24 @@ class SafetyAuthorizationTest {
                         .contentType(MediaType.APPLICATION_JSON).content(checklist(OWN)))
                 .andExpect(status().isForbidden());
         verifyNoInteractions(evacuationService, checklistService);
+    }
+
+    @Test
+    void onlyTheAdministratorOfTheBuildingListsItsChecklists() throws Exception {
+        when(checklistService.listResponses(OWN, null, null, 100)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/checklists/responses").param("buildingId", OWN.toString()))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(as("RESIDENT", get("/api/v1/checklists/responses").param("buildingId", OWN.toString())))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(as("ADMINISTRATOR", get("/api/v1/checklists/responses").param("buildingId", OTHER.toString())))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(as("PLATFORM_SUPPORT", get("/api/v1/checklists/responses").param("buildingId", OWN.toString())))
+                .andExpect(status().isForbidden());
+        verifyNoInteractions(checklistService);
+
+        mockMvc.perform(as("ADMINISTRATOR", get("/api/v1/checklists/responses").param("buildingId", OWN.toString())))
+                .andExpect(status().isOk());
     }
 
     private static MockHttpServletRequestBuilder as(String role, MockHttpServletRequestBuilder request) {

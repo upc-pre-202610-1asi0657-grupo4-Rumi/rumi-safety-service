@@ -87,4 +87,30 @@ class ChecklistApplicationServiceTest {
     private SubmitChecklistResponseCommand command(UUID templateId, List<ItemAnswer> answers) {
         return new SubmitChecklistResponseCommand(templateId, RESIDENT_ID, BUILDING_ID, answers);
     }
+
+    @Test
+    void listsTheResponsesOfABuildingNewestFirstWithinThePeriod() {
+        ChecklistTemplate template = templateRepository.save(SafetyFixtures.template());
+        ChecklistResponse older = responseRepository.save(ChecklistResponse.submit(template, RESIDENT_ID, BUILDING_ID,
+                SafetyFixtures.completeAnswers(), NOW.minusSeconds(3600)));
+        ChecklistResponse newer = responseRepository.save(ChecklistResponse.submit(template, RESIDENT_ID, BUILDING_ID,
+                SafetyFixtures.completeAnswers(), NOW));
+        responseRepository.save(ChecklistResponse.submit(template, RESIDENT_ID, UUID.randomUUID(),
+                SafetyFixtures.completeAnswers(), NOW));
+
+        assertThat(service.listResponses(BUILDING_ID, null, null, 100)).containsExactly(newer, older);
+        assertThat(service.listResponses(BUILDING_ID, NOW.minusSeconds(60), null, 100)).containsExactly(newer);
+        assertThat(service.listResponses(BUILDING_ID, null, NOW, 100)).containsExactly(older);
+        assertThat(service.listResponses(BUILDING_ID, null, null, 1)).containsExactly(newer);
+    }
+
+    @Test
+    void refusesALimitOutOfRangeOrAnEmptyPeriod() {
+        assertThatThrownBy(() -> service.listResponses(BUILDING_ID, null, null, 0))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.listResponses(BUILDING_ID, null, null, 201))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> service.listResponses(BUILDING_ID, NOW, NOW, 10))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

@@ -1,5 +1,8 @@
 package com.rumi.safety.infrastructure.persistence;
 
+import java.util.List;
+import java.time.Instant;
+import org.springframework.data.domain.PageRequest;
 import com.rumi.safety.domain.model.ChecklistItemAnswer;
 import com.rumi.safety.domain.model.ChecklistResponse;
 import com.rumi.safety.domain.repository.ChecklistResponseRepository;
@@ -29,6 +32,15 @@ public class JpaChecklistResponseRepository implements ChecklistResponseReposito
     @Transactional(readOnly = true)
     public Optional<ChecklistResponse> findById(UUID id) {
         return springDataRepository.findById(id).map(this::toDomain);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ChecklistResponse> findByBuilding(UUID buildingId, Instant from, Instant to, int limit) {
+        return springDataRepository
+                .findByBuildingIdAndSubmittedAtGreaterThanEqualAndSubmittedAtLessThanOrderBySubmittedAtDescIdDesc(
+                        buildingId, from, to, PageRequest.of(0, limit))
+                .stream().map(this::toDomain).toList();
     }
 
     @Override

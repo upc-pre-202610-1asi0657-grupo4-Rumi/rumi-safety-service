@@ -1,5 +1,6 @@
 package com.rumi.safety.infrastructure.persistence;
 
+import java.time.Instant;
 import com.rumi.safety.SafetyFixtures;
 import com.rumi.safety.domain.model.ChecklistItem;
 import com.rumi.safety.domain.model.ChecklistItemAnswer;
@@ -85,5 +86,27 @@ class JpaChecklistRepositoryTest {
         responseRepository.save(duplicated);
 
         assertThatThrownBy(() -> entityManager.flush()).isInstanceOf(PersistenceException.class);
+    }
+
+    @Test
+    void findsTheResponsesOfABuildingNewestFirstWithinThePeriodWithTheirAnswers() {
+        ChecklistTemplate template = templateRepository.save(SafetyFixtures.template());
+        ChecklistResponse older = responseRepository.save(ChecklistResponse.submit(template, RESIDENT_ID, BUILDING_ID,
+                SafetyFixtures.completeAnswers(), NOW.minusSeconds(3600)));
+        ChecklistResponse newer = responseRepository.save(ChecklistResponse.submit(template, RESIDENT_ID, BUILDING_ID,
+                SafetyFixtures.completeAnswers(), NOW));
+        responseRepository.save(ChecklistResponse.submit(template, RESIDENT_ID, UUID.randomUUID(),
+                SafetyFixtures.completeAnswers(), NOW));
+        entityManager.flush();
+        entityManager.clear();
+
+        List<ChecklistResponse> all = responseRepository.findByBuilding(BUILDING_ID, Instant.EPOCH,
+                Instant.parse("9999-12-31T00:00:00Z"), 10);
+        assertThat(all).containsExactly(newer, older);
+        assertThat(all.getFirst().answers()).extracting(ChecklistItemAnswer::checked).containsExactly(false, true, false);
+        assertThat(responseRepository.findByBuilding(BUILDING_ID, NOW.minusSeconds(60), NOW.plusSeconds(1), 10))
+                .containsExactly(newer);
+        assertThat(responseRepository.findByBuilding(BUILDING_ID, Instant.EPOCH, NOW.plusSeconds(1), 1))
+                .containsExactly(newer);
     }
 }
