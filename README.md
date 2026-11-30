@@ -34,9 +34,19 @@ Implemented functional endpoints: 3.
 
 ### Caller identity
 
-The API gateway validates the JWT and forwards `X-User-Id`, `X-Role` and `X-Building-Id`. This service does
-not validate tokens. `POST /api/v1/checklists/responses` takes the resident from `X-User-Id` (required, UUID).
-Building and user ids are plain UUIDs and are not checked against other services.
+The API gateway validates the JWT and forwards `X-User-Id`, `X-Role` and `X-Building-Id` (the buildings of the
+token). This service does not validate tokens, but it checks those headers on every route (defence in depth), with the
+rules of T11, the same in every service:
+
+| Case | Answer |
+|---|---|
+| No `X-User-Id`, or a malformed identity (the request did not come through the gateway) | `401` (it used to be `400`) |
+| The `buildingId` of the query (plan) or of the body (checklist) is not in `X-Building-Id` | `403`, checked before reading the database: it does not tell whether the building exists |
+| A role other than `ADMINISTRATOR` or `RESIDENT` | `403` |
+
+The evacuation plan is read by the administrator and the residents of the building. `POST
+/api/v1/checklists/responses` takes the resident from `X-User-Id`, never from the body: each user submits only its own
+checklist, and only for one of its buildings.
 
 ### Errors
 
@@ -52,18 +62,19 @@ Every error is an RFC 7807 problem detail (`application/problem+json`):
 }
 ```
 
-| Endpoint | 400 | 404 |
-|---|---|---|
-| SF1 | `buildingId` missing or not a UUID | the building has no plan |
-| SF2 | | no template exists |
-| SF3 | `X-User-Id` missing or not a UUID; invalid body; answers that do not cover every item of the template exactly once | unknown `templateId` |
+| Endpoint | 400 | 401 | 403 | 404 |
+|---|---|---|---|---|
+| SF1 | `buildingId` missing or not a UUID | no identity | the building is not in the token | the building has no plan |
+| SF2 | | no identity | not a building role | no template exists |
+| SF3 | invalid body; answers that do not cover every item of the template exactly once | no identity | the building is not in the token | unknown `templateId` |
 
 ### Example: submit a checklist
 
 ```sh
 curl -X POST http://localhost:8086/api/v1/checklists/responses \
   -H 'Content-Type: application/json' \
-  -H 'X-User-Id: 3f2504e0-4f89-41d3-9a0c-0305e82c3301' \
+  -H 'X-User-Id: 3f2504e0-4f89-41d3-9a0c-0305e82c3301' -H 'X-Role: RESIDENT' \
+  -H 'X-Building-Id: 7a9b3c1d-2e4f-4b6a-8c0d-1e2f3a4b5c6d' \
   -d '{
         "templateId": "b1b2c3d4-0001-4000-8000-000000000001",
         "buildingId": "7a9b3c1d-2e4f-4b6a-8c0d-1e2f3a4b5c6d",
