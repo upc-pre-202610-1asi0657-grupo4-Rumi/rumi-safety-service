@@ -1,5 +1,6 @@
 package com.rumi.safety.infrastructure.web;
 
+import org.springframework.context.annotation.Import;
 import com.rumi.safety.SafetyFixtures;
 import com.rumi.safety.application.ChecklistApplicationService;
 import com.rumi.safety.application.ChecklistTemplateNotFoundException;
@@ -32,6 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(ChecklistController.class)
+@Import(ResidentOfTheTestBuilding.class)
 class ChecklistControllerTest {
 
     @Autowired
@@ -103,10 +105,12 @@ class ChecklistControllerTest {
     @Test
     void rejectsARequestWithoutXUserId() throws Exception {
         mockMvc.perform(post("/api/v1/checklists/responses")
+                        // Blank, so the default header of the test resident does not apply.
+                        .header("X-User-Id", "")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_BODY))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("X-User-Id header is required"));
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value(new MissingGatewayIdentityException().getMessage()));
         verify(checklistService, never()).submitResponse(any());
     }
 
@@ -116,8 +120,7 @@ class ChecklistControllerTest {
                         .header("X-User-Id", "resident-1")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(VALID_BODY))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("X-User-Id must be a valid UUID"));
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

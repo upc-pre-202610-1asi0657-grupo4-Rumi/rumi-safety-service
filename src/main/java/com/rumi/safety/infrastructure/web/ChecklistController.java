@@ -6,7 +6,6 @@ import com.rumi.safety.infrastructure.web.dto.ChecklistTemplateResponseDto;
 import com.rumi.safety.infrastructure.web.dto.SubmitChecklistResponseRequestDto;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -19,12 +18,10 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/checklists")
@@ -52,7 +49,8 @@ public class ChecklistController {
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = @ExampleObject(name = "No template", value = OpenApiExamples.NO_TEMPLATE)))
     @GetMapping(path = "/templates/current", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ChecklistTemplateResponseDto getCurrentTemplate() {
+    public ChecklistTemplateResponseDto getCurrentTemplate(@Parameter(hidden = true) @CurrentGatewayUser GatewayUser user) {
+        user.requireBuildingRole();
         return ChecklistDtoMapper.toDto(checklistService.getCurrentTemplate());
     }
 
@@ -61,7 +59,8 @@ public class ChecklistController {
             description = "US20. Saves the answers of the calling resident to a checklist template. The resident "
                     + "is taken from the X-User-Id header, which the API gateway sets after validating the JWT. "
                     + "The answers must cover every item of the template exactly once; they are returned in the "
-                    + "order of the template items. The building id is not checked against other services."
+                    + "order of the template items. The building must be in the token of the user "
+                    + "(X-Building-Id), or the answer is 403."
     )
     @io.swagger.v3.oas.annotations.parameters.RequestBody(required = true,
             description = "Template, building and one answer per item of the template",
@@ -73,17 +72,22 @@ public class ChecklistController {
                     schema = @Schema(implementation = ChecklistResponseResponseDto.class),
                     examples = @ExampleObject(name = "Saved response", value = OpenApiExamples.SUBMITTED_RESPONSE)))
     @ApiResponse(responseCode = "400",
-            description = "X-User-Id is missing or malformed, the body is invalid, or the answers do not cover "
-                    + "every item of the template exactly once",
+            description = "The body is invalid, or the answers do not cover every item of the template exactly once",
             content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                     schema = @Schema(implementation = ProblemDetail.class),
                     examples = {
-                            @ExampleObject(name = "Missing X-User-Id", value = OpenApiExamples.USER_ID_REQUIRED),
-                            @ExampleObject(name = "Malformed X-User-Id", value = OpenApiExamples.USER_ID_MALFORMED),
                             @ExampleObject(name = "Invalid body", value = OpenApiExamples.INVALID_BODY),
                             @ExampleObject(name = "Item not answered", value = OpenApiExamples.MISSING_ITEM),
                             @ExampleObject(name = "Item answered twice", value = OpenApiExamples.REPEATED_ITEM)
                     }))
+    @ApiResponse(responseCode = "401", description = "No valid X-User-Id: the request did not come through the gateway",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(name = "Missing X-User-Id", value = OpenApiExamples.USER_ID_REQUIRED)))
+    @ApiResponse(responseCode = "403", description = "The building is not in the token of the user",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemDetail.class),
+                    examples = @ExampleObject(name = "Other building", value = OpenApiExamples.OTHER_BUILDING)))
     @ApiResponse(responseCode = "404", description = "The template does not exist",
             content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                     schema = @Schema(implementation = ProblemDetail.class),
@@ -92,13 +96,11 @@ public class ChecklistController {
             produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public ChecklistResponseResponseDto submitResponse(
-            @Parameter(in = ParameterIn.HEADER, name = "X-User-Id", required = true,
-                    description = "Id of the calling resident, set by the API gateway from the JWT",
-                    example = OpenApiExamples.SAMPLE_RESIDENT_ID)
-            @RequestHeader("X-User-Id") UUID residentUserId,
+            @Parameter(hidden = true) @CurrentGatewayUser GatewayUser user,
             @Valid @RequestBody SubmitChecklistResponseRequestDto request
     ) {
+        user.requireMemberOf(request.buildingId());
         return ChecklistDtoMapper.toDto(
-                checklistService.submitResponse(ChecklistDtoMapper.toCommand(residentUserId, request)));
+                checklistService.submitResponse(ChecklistDtoMapper.toCommand(user.userId(), request)));
     }
 }

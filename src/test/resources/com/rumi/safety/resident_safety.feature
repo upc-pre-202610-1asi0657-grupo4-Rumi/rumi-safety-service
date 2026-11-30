@@ -64,5 +64,20 @@ Feature: Resident safety after an earthquake
       | 1        | false   |
       | 2        | false   |
       | 3        | false   |
-    Then the response status is 400
-    And the problem detail is "X-User-Id header is required"
+    Then the response status is 401
+
+  @US20 @T11
+  Scenario: A resident cannot submit a checklist for a building that is not in its token
+    Given the resident "3f2504e0-4f89-41d3-9a0c-0305e82c3301" has opened the current checklist
+    When the resident submits the checklist for building "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a" answering:
+      | position | checked |
+      | 1        | false   |
+      | 2        | false   |
+      | 3        | false   |
+    Then the response status is 403
+    And the problem detail is "You do not belong to building 9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a"
+
+  @T11
+  Scenario: The evacuation plan of a building that is not in the token is forbidden
+    When the resident requests the evacuation plan of building "9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b1a"
+    Then the response status is 403

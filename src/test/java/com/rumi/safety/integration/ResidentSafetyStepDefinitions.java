@@ -25,9 +25,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 /**
- * Every step goes through the REST API, as the gateway would call it.
+ * Every step goes through the REST API, as the gateway would call it: with the headers of a resident whose token
+ * holds the sample building and a building without a plan (T11).
  */
 public class ResidentSafetyStepDefinitions {
+
+    private static final String SAMPLE_RESIDENT = "3f2504e0-4f89-41d3-9a0c-0305e82c3301";
+    private static final String BUILDINGS_OF_THE_TOKEN =
+            "7a9b3c1d-2e4f-4b6a-8c0d-1e2f3a4b5c6d,0b6c7e2a-9d1f-4c3b-8a5e-2f4d6b8c0e1a";
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -48,12 +53,12 @@ public class ResidentSafetyStepDefinitions {
 
     @When("the resident requests the evacuation plan of building {string}")
     public void theResidentRequestsTheEvacuationPlanOfBuilding(String buildingId) throws Exception {
-        perform(get("/api/v1/evacuation-plans").param("buildingId", buildingId));
+        perform(asResident(SAMPLE_RESIDENT, get("/api/v1/evacuation-plans").param("buildingId", buildingId)));
     }
 
     @When("the resident requests the current checklist template")
     public void theResidentRequestsTheCurrentChecklistTemplate() throws Exception {
-        perform(get("/api/v1/checklists/templates/current"));
+        perform(asResident(SAMPLE_RESIDENT, get("/api/v1/checklists/templates/current")));
     }
 
     @Given("the resident {string} has opened the current checklist")
@@ -82,10 +87,7 @@ public class ResidentSafetyStepDefinitions {
         MockHttpServletRequestBuilder submit = post("/api/v1/checklists/responses")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(request));
-        if (residentUserId != null) {
-            submit.header("X-User-Id", residentUserId);
-        }
-        perform(submit);
+        perform(residentUserId == null ? submit : asResident(residentUserId, submit));
     }
 
     @Then("the response status is {int}")
@@ -160,7 +162,7 @@ public class ResidentSafetyStepDefinitions {
     }
 
     private void openTheCurrentChecklist() throws Exception {
-        perform(get("/api/v1/checklists/templates/current"));
+        perform(asResident(SAMPLE_RESIDENT, get("/api/v1/checklists/templates/current")));
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
         template = body;
         itemIdByPosition.clear();
@@ -174,6 +176,11 @@ public class ResidentSafetyStepDefinitions {
                 .map(entry -> String.valueOf(entry.getKey()))
                 .findFirst()
                 .orElseThrow(() -> new AssertionError("item " + itemId + " is not in the template"));
+    }
+
+    private static MockHttpServletRequestBuilder asResident(String userId, MockHttpServletRequestBuilder request) {
+        return request.header("X-User-Id", userId).header("X-Role", "RESIDENT")
+                .header("X-Building-Id", BUILDINGS_OF_THE_TOKEN);
     }
 
     private void perform(MockHttpServletRequestBuilder request) throws Exception {
