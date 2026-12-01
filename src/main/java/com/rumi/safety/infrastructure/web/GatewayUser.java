@@ -16,7 +16,8 @@ import java.util.stream.Collectors;
  *       PLATFORM_ADMIN).</li>
  * </ul>
  * The evacuation plan is read by the members of the building; each one submits its own checklist (the user comes
- * from X-User-Id, never from the body).
+ * from X-User-Id, never from the body). Only the administrator of the building reads the checklists of its
+ * residents.
  */
 record GatewayUser(UUID userId, String role, Set<UUID> buildingIds) {
 
@@ -47,6 +48,14 @@ record GatewayUser(UUID userId, String role, Set<UUID> buildingIds) {
         requireBuildingRole();
         if (!buildingIds.contains(buildingId)) {
             throw new SafetyAccessDeniedException("You do not belong to building " + buildingId);
+        }
+    }
+
+    /** The ADMINISTRATOR of that building: 403 for its residents, another building or another role. */
+    void requireAdministratorOf(UUID buildingId) {
+        requireMemberOf(buildingId);
+        if (!ADMINISTRATOR.equals(role)) {
+            throw new SafetyAccessDeniedException("Only the administrator of building " + buildingId + " can do this");
         }
     }
 

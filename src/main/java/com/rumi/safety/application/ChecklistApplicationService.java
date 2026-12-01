@@ -19,6 +19,9 @@ import java.util.UUID;
 @Service
 public class ChecklistApplicationService {
 
+    public static final int MAX_RESPONSES = 200;
+    private static final Instant END_OF_TIME = Instant.parse("9999-12-31T00:00:00Z");
+
     private final ChecklistTemplateRepository templateRepository;
     private final ChecklistResponseRepository responseRepository;
     private final Clock clock;
@@ -58,5 +61,21 @@ public class ChecklistApplicationService {
         ChecklistResponse response = ChecklistResponse.submit(
                 template, command.residentUserId(), command.buildingId(), answers, submittedAt);
         return responseRepository.save(response);
+    }
+
+    /**
+     * The checklists the residents of a building submitted, newest first, for its administrator. {@code from} and
+     * {@code to} are optional (inclusive start, exclusive end); {@code limit} goes from 1 to {@value #MAX_RESPONSES}.
+     */
+    public List<ChecklistResponse> listResponses(UUID buildingId, Instant from, Instant to, int limit) {
+        if (limit < 1 || limit > MAX_RESPONSES) {
+            throw new IllegalArgumentException("limit must be between 1 and " + MAX_RESPONSES);
+        }
+        Instant start = from == null ? Instant.EPOCH : from;
+        Instant end = to == null ? END_OF_TIME : to;
+        if (!start.isBefore(end)) {
+            throw new IllegalArgumentException("from must be before to");
+        }
+        return responseRepository.findByBuilding(buildingId, start, end, limit);
     }
 }

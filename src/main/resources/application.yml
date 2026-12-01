@@ -18,6 +18,8 @@ spring:
     open-in-view: false
     properties:
       hibernate:
+        # The answers of a page of checklist responses are read in batches, not one query per response.
+        default_batch_fetch_size: 50
         # Instants are stored in UTC as plain TIMESTAMP columns, as in the ER model.
         jdbc:
           time_zone: UTC

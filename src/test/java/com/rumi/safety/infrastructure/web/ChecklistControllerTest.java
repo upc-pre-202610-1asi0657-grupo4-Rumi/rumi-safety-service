@@ -1,5 +1,7 @@
 package com.rumi.safety.infrastructure.web;
 
+import static org.mockito.ArgumentMatchers.anyInt;
+import java.time.Instant;
 import org.springframework.context.annotation.Import;
 import com.rumi.safety.SafetyFixtures;
 import com.rumi.safety.application.ChecklistApplicationService;
@@ -182,5 +184,35 @@ class ChecklistControllerTest {
                         .content(VALID_BODY.replace(TEMPLATE_ID.toString(), unknownTemplate.toString())))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("checklist template " + unknownTemplate + " does not exist"));
+    }
+
+    @Test
+    void listsTheResponsesOfTheBuildingForItsAdministrator() throws Exception {
+        ChecklistResponse response = ChecklistResponse.submit(SafetyFixtures.template(), RESIDENT_ID,
+                SafetyFixtures.BUILDING_ID, SafetyFixtures.completeAnswers(), SafetyFixtures.NOW);
+        Instant from = Instant.parse("2026-11-01T00:00:00Z");
+        Instant to = Instant.parse("2026-12-01T00:00:00Z");
+        when(checklistService.listResponses(SafetyFixtures.BUILDING_ID, from, to, 20)).thenReturn(List.of(response));
+
+        mockMvc.perform(get("/api/v1/checklists/responses").header("X-Role", "ADMINISTRATOR")
+                        .param("buildingId", SafetyFixtures.BUILDING_ID.toString())
+                        .param("from", "2026-11-01T00:00:00Z").param("to", "2026-12-01T00:00:00Z")
+                        .param("limit", "20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(response.id().toString()))
+                .andExpect(jsonPath("$[0].residentUserId").value(RESIDENT_ID.toString()))
+                .andExpect(jsonPath("$[0].answers.length()").value(3));
+    }
+
+    @Test
+    void anInvalidListIsABadRequest() throws Exception {
+        when(checklistService.listResponses(any(), any(), any(), anyInt()))
+                .thenThrow(new IllegalArgumentException("limit must be between 1 and 200"));
+
+        mockMvc.perform(get("/api/v1/checklists/responses").header("X-Role", "ADMINISTRATOR"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/v1/checklists/responses").header("X-Role", "ADMINISTRATOR")
+                        .param("buildingId", SafetyFixtures.BUILDING_ID.toString()).param("limit", "500"))
+                .andExpect(status().isBadRequest());
     }
 }

@@ -28,9 +28,10 @@ bounded contexts of the target architecture defined when the monolith was decomp
 | SF1 | GET | `/api/v1/evacuation-plans?buildingId={uuid}` | Evacuation plan of a building with its routes and safe points | US19 | implemented |
 | SF2 | GET | `/api/v1/checklists/templates/current` | Current post-earthquake checklist with its items in order | US20 | implemented |
 | SF3 | POST | `/api/v1/checklists/responses` | Submit the checklist of the calling resident (`X-User-Id` header) | US20 | implemented |
+| SF4 | GET | `/api/v1/checklists/responses?buildingId={uuid}&from&to&limit` | The checklists the residents of a building submitted, newest first (its administrator only) | US20 | implemented |
 | | GET | `/api/v1/evacuation-plans/health` | Check that the service is running | none | not counted |
 
-Implemented functional endpoints: 3.
+Implemented functional endpoints: 4.
 
 ### Caller identity
 
@@ -47,6 +48,12 @@ rules of T11, the same in every service:
 The evacuation plan is read by the administrator and the residents of the building. `POST
 /api/v1/checklists/responses` takes the resident from `X-User-Id`, never from the body: each user submits only its own
 checklist, and only for one of its buildings.
+
+`GET /api/v1/checklists/responses?buildingId=` is for the **administrator** of the building only (a resident of it gets
+`403`). Newest first; `from` (inclusive) and `to` (exclusive) are optional ISO-8601 instants; `limit` from 1 to 200
+(default 100); `400` otherwise. Each response carries `residentUserId` and its answers, never a name: Safety only holds
+ids, and the frontend takes the names from the residents of Building. The answers of a page are read in batches
+(`default_batch_fetch_size`), not one query per response.
 
 ### Errors
 

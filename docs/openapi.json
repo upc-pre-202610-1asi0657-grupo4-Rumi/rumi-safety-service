@@ -27,6 +27,104 @@
     ],
     "paths": {
         "/api/v1/checklists/responses": {
+            "get": {
+                "tags": [
+                    "Checklists"
+                ],
+                "summary": "List the checklists of a building",
+                "description": "The post-earthquake checklists the residents of the building submitted, newest first, for its administrator only. Optional period: from (inclusive) and to (exclusive), ISO-8601. Names are not here: Safety only holds the id of each resident.",
+                "operationId": "listResponses",
+                "parameters": [
+                    {
+                        "name": "buildingId",
+                        "in": "query",
+                        "description": "Id of the building",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "description": "From this instant (inclusive)",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "example": "2026-11-01T00:00:00Z"
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "description": "Until this instant (exclusive)",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date-time"
+                        },
+                        "example": "2026-12-01T00:00:00Z"
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "description": "At most this many responses (1 to 200)",
+                        "required": false,
+                        "schema": {
+                            "type": "integer",
+                            "format": "int32",
+                            "default": 100
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The responses, newest first",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/ChecklistResponse"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "400": {
+                        "description": "buildingId missing, limit out of 1..200 or from not before to",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetail"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "No identity of the gateway",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetail"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Not the administrator of the building (a resident, another building or another role)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetail"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
             "post": {
                 "tags": [
                     "Checklists"

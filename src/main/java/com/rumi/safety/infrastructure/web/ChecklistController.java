@@ -1,5 +1,11 @@
 package com.rumi.safety.infrastructure.web;
 
+import java.util.UUID;
+import java.util.List;
+import java.time.Instant;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.format.annotation.DateTimeFormat;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import com.rumi.safety.application.ChecklistApplicationService;
 import com.rumi.safety.infrastructure.web.dto.ChecklistResponseResponseDto;
 import com.rumi.safety.infrastructure.web.dto.ChecklistTemplateResponseDto;
@@ -102,5 +108,38 @@ public class ChecklistController {
         user.requireMemberOf(request.buildingId());
         return ChecklistDtoMapper.toDto(
                 checklistService.submitResponse(ChecklistDtoMapper.toCommand(user.userId(), request)));
+    }
+
+    @Operation(summary = "List the checklists of a building",
+            description = "The post-earthquake checklists the residents of the building submitted, newest first, for "
+                    + "its administrator only. Optional period: from (inclusive) and to (exclusive), ISO-8601. Names are "
+                    + "not here: Safety only holds the id of each resident.")
+    @ApiResponse(responseCode = "200", description = "The responses, newest first",
+            content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
+                    array = @ArraySchema(schema = @Schema(implementation = ChecklistResponseResponseDto.class))))
+    @ApiResponse(responseCode = "400", description = "buildingId missing, limit out of 1..200 or from not before to",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401", description = "No identity of the gateway",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "403", description = "Not the administrator of the building (a resident, another "
+            + "building or another role)",
+            content = @Content(mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                    schema = @Schema(implementation = ProblemDetail.class)))
+    @GetMapping(path = "/responses", produces = MediaType.APPLICATION_JSON_VALUE)
+    public List<ChecklistResponseResponseDto> listResponses(
+            @Parameter(hidden = true) @CurrentGatewayUser GatewayUser user,
+            @Parameter(description = "Id of the building", required = true) @RequestParam UUID buildingId,
+            @Parameter(description = "From this instant (inclusive)", example = "2026-11-01T00:00:00Z")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @Parameter(description = "Until this instant (exclusive)", example = "2026-12-01T00:00:00Z")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
+            @Parameter(description = "At most this many responses (1 to 200)") @RequestParam(defaultValue = "100")
+            int limit
+    ) {
+        user.requireAdministratorOf(buildingId);
+        return checklistService.listResponses(buildingId, from, to, limit).stream()
+                .map(ChecklistDtoMapper::toDto).toList();
     }
 }
